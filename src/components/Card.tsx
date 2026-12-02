@@ -9,13 +9,15 @@ interface Props {
   className?: string;
   children: ReactNode;
   delay?: number;
+  /** no tilt, sheen or entrance animation */
+  still?: boolean;
 }
 
 const canTilt = () =>
   matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Soft-3D card: raised surface, follows the pointer with a gentle tilt and a moving sheen. */
-export function Card({ title, kicker, action, className = '', children, delay = 0 }: Props) {
+export function Card({ title, kicker, action, className = '', children, delay = 0, still = false }: Props) {
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
   const rx = useSpring(useTransform(my, [0, 1], [5, -5]), { stiffness: 160, damping: 18 });
@@ -24,7 +26,7 @@ export function Card({ title, kicker, action, className = '', children, delay = 
   const sheenY = useTransform(my, (v) => `${v * 100}%`);
 
   const onMove = (e: PointerEvent<HTMLElement>) => {
-    if (!canTilt()) return;
+    if (still || !canTilt()) return;
     const r = e.currentTarget.getBoundingClientRect();
     mx.set((e.clientX - r.left) / r.width);
     my.set((e.clientY - r.top) / r.height);
@@ -37,14 +39,14 @@ export function Card({ title, kicker, action, className = '', children, delay = 
   return (
     <motion.section
       className={`${s.card} ${className}`}
-      style={{ rotateX: rx, rotateY: ry, ['--sx' as string]: sheenX, ['--sy' as string]: sheenY }}
+      style={still ? undefined : { rotateX: rx, rotateY: ry, ['--sx' as string]: sheenX, ['--sy' as string]: sheenY }}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
-      initial={{ opacity: 0, y: 28, scale: 0.97 }}
+      initial={still ? false : { opacity: 0, y: 28, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 120, damping: 18, delay }}
     >
-      <div className={s.sheen} aria-hidden />
+      {!still && <div className={s.sheen} aria-hidden />}
       {(title || action) && (
         <header className={s.cardHead}>
           <div>
@@ -67,6 +69,7 @@ export function Ring({
   label,
   sub,
   tone = 'accent',
+  still = false,
 }: {
   value: number;
   size?: number;
@@ -74,6 +77,8 @@ export function Ring({
   label: ReactNode;
   sub?: ReactNode;
   tone?: 'accent' | 'warn' | 'gold';
+  /** jump to the value instead of animating the arc */
+  still?: boolean;
 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -98,9 +103,9 @@ export function Ring({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
+          initial={still ? false : { strokeDashoffset: c }}
           animate={{ strokeDashoffset: c * (1 - v) }}
-          transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+          transition={still ? { duration: 0 } : { duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
           className={s.ringArc}
         />
